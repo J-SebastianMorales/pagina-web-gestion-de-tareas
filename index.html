@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Tareas Universitarias</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .task-completed {
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+        .priority-high {
+            border-left: 4px solid #ef4444;
+        }
+        .priority-medium {
+            border-left: 4px solid #f59e0b;
+        }
+        .priority-low {
+            border-left: 4px solid #10b981;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <!-- Contenedor principal -->
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-blue-800 mb-2">Gestor de Tareas Universitarias</h1>
+            <p class="text-gray-600">Organiza tus asignaturas y tareas académicas</p>
+        </header>
+
+        <!-- Panel principal -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Sección de asignaturas -->
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">Mis Asignaturas</h2>
+                
+                <div class="mb-4">
+                    <form id="subject-form" class="flex gap-2">
+                        <input type="text" id="subject-input" placeholder="Nueva asignatura" 
+                               class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </form>
+                </div>
+                
+                <div id="subjects-list" class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar">
+                    <!-- Las asignaturas se cargarán aquí dinámicamente -->
+                </div>
+            </div>
+            
+            <!-- Sección de tareas -->
+            <div class="bg-white rounded-lg shadow p-6 lg:col-span-2">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">Tareas Pendientes</h2>
+                    <button id="show-completed-btn" class="text-blue-600 hover:text-blue-800 text-sm">
+                        Ver completadas
+                    </button>
+                </div>
+                
+                <div class="mb-4">
+                    <form id="task-form" class="grid grid-cols-1 md:grid-cols-5 gap-2">
+                        <input type="text" id="task-input" placeholder="Nueva tarea" 
+                               class="md:col-span-2 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <select id="task-subject" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Sin asignatura</option>
+                            <!-- Las opciones se cargarán dinámicamente -->
+                        </select>
+                        <select id="task-priority" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="low">Baja prioridad</option>
+                            <option value="medium" selected>Media prioridad</option>
+                            <option value="high">Alta prioridad</option>
+                        </select>
+                        <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </form>
+                </div>
+                
+                <div id="filters" class="flex gap-2 mb-4 flex-wrap">
+                    <button class="filter-btn active" data-filter="all">Todas</button>
+                    <button class="filter-btn" data-filter="high">Alta prioridad</button>
+                    <button class="filter-btn" data-filter="today">Hoy</button>
+                    <button class="filter-btn" data-filter="week">Esta semana</button>
+                </div>
+                
+                <div id="tasks-list" class="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
+                    <!-- Las tareas se cargarán aquí dinámicamente -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Datos de ejemplo
+        let subjects = [
+            { id: 1, name: "Matemáticas" },
+            { id: 2, name: "Programación" },
+            { id: 3, name: "Historia" }
+        ];
+
+        let tasks = [
+            { id: 1, text: "Estudiar para el examen de álgebra", completed: false, priority: "high", subjectId: 1, dueDate: "2023-10-15" },
+            { id: 2, text: "Hacer proyecto de React", completed: false, priority: "medium", subjectId: 2, dueDate: "2023-10-20" },
+            { id: 3, text: "Leer capítulo 5 de historia", completed: true, priority: "low", subjectId: 3, dueDate: "2023-10-10" }
+        ];
+
+        // Estado de la aplicación
+        let currentFilter = "all";
+        let showingCompleted = false;
+
+        // Cargar datos del localStorage si existen
+        function loadFromLocalStorage() {
+            const savedSubjects = localStorage.getItem('universitySubjects');
+            const savedTasks = localStorage.getItem('universityTasks');
+            
+            if (savedSubjects) {
+                subjects = JSON.parse(savedSubjects);
+            }
+            
+            if (savedTasks) {
+                tasks = JSON.parse(savedTasks);
+            }
+        }
+
+        // Guardar datos en localStorage
+        function saveToLocalStorage() {
+            localStorage.setItem('universitySubjects', JSON.stringify(subjects));
+            localStorage.setItem('universityTasks', JSON.stringify(tasks));
+        }
+
+        // Renderizar asignaturas
+        function renderSubjects() {
+            const subjectsList = document.getElementById('subjects-list');
+            subjectsList.innerHTML = '';
+            
+            subjects.forEach(subject => {
+                const subjectElement = document.createElement('div');
+                subjectElement.className = 'flex justify-between items-center p-2 bg-gray-50 rounded';
+                subjectElement.innerHTML = `
+                    <span>${subject.name}</span>
+                    <button class="delete-subject text-red-500 hover:text-red-700" data-id="${subject.id}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                `;
+                subjectsList.appendChild(subjectElement);
+            });
+            
+            // Actualizar selector de asignaturas en el formulario de tareas
+            updateSubjectSelector();
+        }
+
+        // Actualizar selector de asignaturas en el formulario de tareas
+        function updateSubjectSelector() {
+            const subjectSelector = document.getElementById('task-subject');
+            // Guardar la selección actual
+            const currentSelection = subjectSelector.value;
+            
+            // Limpiar opciones excepto la primera
+            subjectSelector.innerHTML = '<option value="">Sin asignatura</option>';
+            
+            // Añadir asignaturas
+            subjects.forEach(subject => {
+                const option = document.createElement('option');
+                option.value = subject.id;
+                option.textContent = subject.name;
+                subjectSelector.appendChild(option);
+            });
+            
+            // Restaurar selección si existe
+            if (currentSelection) {
+                subjectSelector.value = currentSelection;
+            }
+        }
+
+        // Renderizar tareas
+        function renderTasks() {
+            const tasksList = document.getElementById('tasks-list');
+            tasksList.innerHTML = '';
+            
+            let filteredTasks = tasks;
+            
+            // Aplicar filtros
+            if (currentFilter !== 'all') {
+                if (currentFilter === 'high') {
+                    filteredTasks = tasks.filter(task => task.priority === 'high');
+                } else if (currentFilter === 'today') {
+                    const today = new Date().toISOString().split('T')[0];
+                    filteredTasks = tasks.filter(task => task.dueDate === today);
+                } else if (currentFilter === 'week') {
+                    const today = new Date();
+                    const nextWeek = new Date(today);
+                    nextWeek.setDate(today.getDate() + 7);
+                    filteredTasks = tasks.filter(task => {
+                        const dueDate = new Date(task.dueDate);
+                        return dueDate >= today && dueDate <= nextWeek;
+                    });
+                }
+            }
+            
+            // Filtrar por estado de completado
+            if (!showingCompleted) {
+                filteredTasks = filteredTasks.filter(task => !task.completed);
+            } else {
+                filteredTasks = filteredTasks.filter(task => task.completed);
+            }
+            
+            // Mostrar mensaje si no hay tareas
+            if (filteredTasks.length === 0) {
+                tasksList.innerHTML = `
+                    <div class="text-center py-4 text-gray-500">
+                        ${showingCompleted ? 'No hay tareas completadas' : 'No hay tareas pendientes'}
+                    </div>
+                `;
+                return;
+            }
+            
+            // Renderizar tareas
+            filteredTasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.className = `p-3 rounded-md shadow-sm ${task.completed ? 'task-completed bg-green-50' : 'bg-white'} priority-${task.priority}`;
+                
+                const subject = subjects.find(s => s.id === task.subjectId);
+                const subjectName = subject ? subject.name : 'Sin asignatura';
+                
+                taskElement.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex items-start">
+                            <input type="checkbox" ${task.completed ? 'checked' : ''} data-id="${task.id}" 
+                                   class="mt-1 mr-3 transform scale-125 task-checkbox">
+                            <div>
+                                <div class="font-medium">${task.text}</div>
+                                <div class="text-sm text-gray-500 mt-1">
+                                    <span class="bg-gray-100 px-2 py-1 rounded-md mr-2">${subjectName}</span>
+                                    ${task.dueDate ? `<span><i class="far fa-calendar-alt mr-1"></i>${formatDate(task.dueDate)}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <button class="delete-task text-gray-400 hover:text-red-500" data-id="${task.id}">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+                
+                tasksList.appendChild(taskElement);
+            });
+        }
+
+        // Formatear fecha
+        function formatDate(dateString) {
+            const options = { day: 'numeric', month: 'short' };
+            return new Date(dateString).toLocaleDateString('es-ES', options);
+        }
+
+        // Inicializar la aplicación
+        function initApp() {
+            loadFromLocalStorage();
+            renderSubjects();
+            renderTasks();
+            
+            // Manejar formulario de asignaturas
+            document.getElementById('subject-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const input = document.getElementById('subject-input');
+                const subjectName = input.value.trim();
+                
+                if (subjectName) {
+                    const newSubject = {
+                        id: Date.now(),
+                        name: subjectName
+                    };
+                    
+                    subjects.push(newSubject);
+                    saveToLocalStorage();
+                    renderSubjects();
+                    input.value = '';
+                }
+            });
+            
+            // Manejar formulario de tareas
+            document.getElementById('task-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const taskInput = document.getElementById('task-input');
+                const subjectSelect = document.getElementById('task-subject');
+                const prioritySelect = document.getElementById('task-priority');
+                
+                const taskText = taskInput.value.trim();
+                const subjectId = subjectSelect.value ? parseInt(subjectSelect.value) : null;
+                const priority = prioritySelect.value;
+                
+                if (taskText) {
+                    const newTask = {
+                        id: Date.now(),
+                        text: taskText,
+                        completed: false,
+                        priority: priority,
+                        subjectId: subjectId,
+                        dueDate: null
+                    };
+                    
+                    tasks.push(newTask);
+                    saveToLocalStorage();
+                    renderTasks();
+                    taskInput.value = '';
+                    prioritySelect.value = 'medium';
+                }
+            });
+            
+            // Manejar clics en botones de filtro
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentFilter = this.dataset.filter;
+                    renderTasks();
+                });
+            });
+            
+            // Manejar botón de ver completadas
+            document.getElementById('show-completed-btn').addEventListener('click', function() {
+                showingCompleted = !showingCompleted;
+                this.textContent = showingCompleted ? 'Ocultar completadas' : 'Ver completadas';
+                renderTasks();
+            });
+            
+            // Delegación de eventos para checkboxes y botones de eliminar
+            document.getElementById('tasks-list').addEventListener('click', function(e) {
+                // Checkbox de tarea
+                if (e.target.classList.contains('task-checkbox')) {
+                    const taskId = parseInt(e.target.dataset.id);
+                    const task = tasks.find(t => t.id === taskId);
+                    if (task) {
+                        task.completed = e.target.checked;
+                        saveToLocalStorage();
+                        renderTasks();
+                    }
+                }
+                
+                // Botón de eliminar tarea
+                if (e.target.classList.contains('delete-task') || e.target.parentElement.classList.contains('delete-task')) {
+                    const taskId = parseInt(e.target.closest('.delete-task').dataset.id);
+                    tasks = tasks.filter(t => t.id !== taskId);
+                    saveToLocalStorage();
+                    renderTasks();
+                }
+            });
+            
+            // Delegación de eventos para eliminar asignaturas
+            document.getElementById('subjects-list').addEventListener('click', function(e) {
+                if (e.target.classList.contains('delete-subject') || e.target.parentElement.classList.contains('delete-subject')) {
+                    const subjectId = parseInt(e.target.closest('.delete-subject').dataset.id);
+                    
+                    // Verificar si hay tareas asociadas a esta asignatura
+                    const tasksWithSubject = tasks.filter(t => t.subjectId === subjectId);
+                    if (tasksWithSubject.length > 0) {
+                        if (!confirm(`Esta asignatura tiene ${tasksWithSubject.length} tareas asociadas. ¿Deseas eliminarla de todos modos? Las tareas quedarán sin asignatura.`)) {
+                            return;
+                        }
+                        
+                        // Quitar la asignatura de las tareas
+                        tasks.forEach(task => {
+                            if (task.subjectId === subjectId) {
+                                task.subjectId = null;
+                            }
+                        });
+                    }
+                    
+                    subjects = subjects.filter(s => s.id !== subjectId);
+                    saveToLocalStorage();
+                    renderSubjects();
+                    renderTasks();
+                }
+            });
+        }
+
+        // Iniciar la aplicación cuando el DOM esté cargado
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
